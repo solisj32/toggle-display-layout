@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+#
+# Display configuration
+#
+
+BUILTIN="eDP-1"
+EXTERNAL="DP-1"
+
+#
+# Exact mode strings from: gdctl show
+#
+
+BUILTIN_MODE="1920x1200@60.003"
+EXTERNAL_MODE="3440x1440@59.973"
+
+#
+# Scaling factors
+#
+# If the built-in display is scaled differently in the future, update the value of BUILTIN_SCALE 
+# (assuming the external display is to the right of the built-in display).
+#
+
+BUILTIN_SCALE="1.25"
+EXTERNAL_SCALE="1.0"
+
+#
+# Logical width of built-in display:
+#
+# 1920 / 1.25 = 1536
+#
+# This places the external monitor directly
+# to the right of the built-in display.
+#
+# If the built-in display is scaled differently in the future, update the value of EXTERNAL_X_POSITION
+# (assuming the external display is to the right of the built-in display).
+#
+# If the built-in display is scaled differently in the future, update the value of BUILTIN_Y_POSITION
+# (assuming the external display is to the right of the built-in display).
+#
+
+EXTERNAL_X_POSITION="1536"
+BUILTIN_Y_POSITION="240"
+
+STATE_FILE="$HOME/.cache/display-layout-mode"
+
+notify() {
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send "Display Layout" "$1"
+    fi
+}
+
+if ! command -v gdctl >/dev/null 2>&1; then
+    notify "gdctl was not found."
+    exit 1
+fi
+
+if [ -f "$STATE_FILE" ]; then
+
+    #
+    # Docked mode
+    #
+    # Layout:
+    #
+    # [eDP-1] [DP-1]
+    #
+    # DP-1 is primary
+    #
+
+    gdctl set \
+      --logical-monitor \
+      --monitor "$BUILTIN" \
+      --mode "$BUILTIN_MODE" \
+      --scale "$BUILTIN_SCALE" \
+      --x 0 --y "$BUILTIN_Y_POSITION" \
+      \
+      --logical-monitor \
+      --primary \
+      --monitor "$EXTERNAL" \
+      --mode "$EXTERNAL_MODE" \
+      --scale "$EXTERNAL_SCALE" \
+      --x "$EXTERNAL_X_POSITION" --y 0
+
+    rm "$STATE_FILE"
+
+    notify "Docked mode enabled."
+
+else
+
+    #
+    # Built-in-only mode
+    #
+
+    gdctl set \
+      --logical-monitor \
+      --primary \
+      --monitor "$BUILTIN" \
+      --mode "$BUILTIN_MODE" \
+      --scale "$BUILTIN_SCALE"
+
+    touch "$STATE_FILE"
+
+    notify "Built-in-only mode enabled."
+
+fi
